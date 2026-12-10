@@ -474,6 +474,65 @@ public class OverlayTranscriptTest
 		checkTileOverlay("info-sailing-disembark");
 	}
 
+	/** A sloop sailing north, then north-east: a leg whose steps know their boat. */
+	private static List<PathStep> sloopLeg(int boatType)
+	{
+		return List.of(
+			PathStep.sailing(packed(BASE + 20, BASE + 20), shortestpath.pathfinder.BankVisitState.CARRIED, null, boatType),
+			PathStep.sailing(packed(BASE + 20, BASE + 24), shortestpath.pathfinder.BankVisitState.CARRIED, null, boatType),
+			PathStep.sailing(packed(BASE + 23, BASE + 27), shortestpath.pathfinder.BankVisitState.CARRIED, null, boatType));
+	}
+
+	@Test
+	public void sailingCorridor()
+	{
+		when(search.getPath()).thenReturn(sloopLeg(shortestpath.sailing.SailingBoat.SLOOP));
+		checkTileOverlay("sailing-corridor");
+	}
+
+	@Test
+	public void sailingLine()
+	{
+		override("sailingCorridor", false);
+		when(search.getPath()).thenReturn(sloopLeg(shortestpath.sailing.SailingBoat.SLOOP));
+		checkTileOverlay("sailing-line");
+	}
+
+	@Test
+	public void aCorridorReachingBehindTheCameraIsDrawnWhereTheCameraSeesIt()
+	{
+		// The camera is 8 tiles south of (BASE + 20, BASE + 20); the leg starts 10 tiles south of it
+		int sloop = shortestpath.sailing.SailingBoat.SLOOP;
+		List<PathStep> path = List.of(
+			PathStep.sailing(packed(BASE + 20, BASE + 2), shortestpath.pathfinder.BankVisitState.CARRIED, null, sloop),
+			PathStep.sailing(packed(BASE + 20, BASE + 40), shortestpath.pathfinder.BankVisitState.CARRIED, null, sloop));
+		when(search.getPath()).thenReturn(path);
+		String fill = render().stream().filter(line -> line.startsWith("fill Path2D(M")).findFirst().orElse(null);
+		assertNotNull("the corridor in front of the camera is filled", fill);
+		long drawn = fill.chars().filter(c -> c == 'Z').count();
+		long pieces = SailingCorridor.of(path, null).fill.size();
+		assertTrue(drawn + " of " + pieces + " pieces", drawn > 0 && drawn < pieces);
+	}
+
+	@Test
+	public void aLegThatDoesNotKnowItsBoatIsDrawnAsALineWithTheCorridorOnOrOff()
+	{
+		when(search.getPath()).thenReturn(sloopLeg(PathStep.NO_BOAT));
+		List<String> on = render();
+		override("sailingCorridor", false);
+		org.junit.Assert.assertEquals(render(), on);
+	}
+
+	private List<String> render()
+	{
+		List<String> transcript = new ArrayList<>();
+		Graphics2D graphics = new RecordingGraphics2D(
+			new BufferedImage(800, 600, BufferedImage.TYPE_INT_ARGB).createGraphics(), transcript);
+		tileOverlay.render(graphics);
+		graphics.dispose();
+		return transcript;
+	}
+
 	@Test
 	public void infoTeleportPulse()
 	{

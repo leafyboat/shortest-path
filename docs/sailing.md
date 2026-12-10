@@ -206,6 +206,21 @@ A route that ends at sea ends on its last drawn tile. It counts as arrived once
 the boat is within its hull's reach of the target
 (`AStarPathfinder.sailingArrivedTarget`).
 
+Each sailing step records the kind of boat that sails it. With the "Sailing
+Corridor" setting on (the default), the game tiles show the boat's size: a leg
+is drawn as its corridor (`SailingCorridor`), the area the boat's whole hull
+sweeps along each move, facing the move's heading (`SailingMoves.headingOf`),
+with the boat on its tile's centre, where the search checked it
+(`BoatHull.outline`). Tiles that block a boat within one sub-tile spot (32 local
+units) of the corridor are marked red: there the boat has to be lined up
+exactly, as a spot off would hit them. With the setting off, or in an instance,
+or for a leg whose boat isn't known, the leg is one line through where the boat
+sits in its tile.
+
+The corridor is worked out once per route, cut into squares 8 tiles a side and
+its outline into sides 2 tiles long. Each frame only their corners are
+projected, and a piece the camera can't see is left out alone.
+
 ## What is simplified, and how it could be improved
 
 An earlier design (#937) searched the sea tile by tile and heading by heading,

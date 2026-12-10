@@ -32,6 +32,11 @@ public class PathTileOverlay extends Overlay
 	private static final int TRACER_WINDOW_TILES = 60;
 	private static final int SPRITE_STRIDE = 10;
 	private static final int SPRITE_ITEM_ID = ItemID.GAUNTLET_ESCAPE_CRYSTAL;
+	// The sailing corridor: a light fill and a firm edge; close rocks in red
+	private static final int CORRIDOR_FILL_ALPHA = 50;
+	private static final int CORRIDOR_EDGE_ALPHA = 200;
+	private static final Color CLOSE_ROCK_FILL = new Color(255, 60, 60, 90);
+	private static final Color CLOSE_ROCK_EDGE = new Color(255, 60, 60, 220);
 	private final Client client;
 	private final ItemManager itemManager;
 	private final Settings settings;
@@ -40,6 +45,9 @@ public class PathTileOverlay extends Overlay
 	private final PathAnnotator annotator;
 	private int playerTileLabelOffset = 0;
 	private boolean teleportPulseDrawn = false;
+	// The sailing corridor of the path last drawn, or null if it has none; only the render thread touches them
+	private List<PathStep> corridorPath;
+	private SailingCorridor corridor;
 
 	@Inject
 	public PathTileOverlay(Client client, ItemManager itemManager, Settings settings,
@@ -80,11 +88,14 @@ public class PathTileOverlay extends Overlay
 			List<PathStep> path = search.getPath();
 			int counter = 0;
 			// A route's sailing legs are lines along each heading the boat holds, drawn through the spot within each tile
-			// where the boat sits; the walking style below skips them
+			// where the boat sits; the walking style below skips them. With the corridor on, a leg whose boat is known
+			// is drawn as its corridor instead
 			Color sailingColor = renderState.getSailingPathColor();
+			boolean corridorDrawn = settings.bool(ConfigKey.SAILING_CORRIDOR) && drawSailingCorridor(graphics, path,
+				sailingColor);
 			for (int i = 1; i < path.size(); i++)
 			{
-				if (PathStep.sailedInto(path, i))
+				if (PathStep.sailedInto(path, i) && !(corridorDrawn && SailingCorridor.kind(path, i) != null))
 				{
 					drawOffsetLine(graphics, path.get(i - 1).getPackedPosition(), path.get(i).getPackedPosition(),
 						renderState.getSailingPivotX(), renderState.getSailingPivotY(), sailingColor);
@@ -361,6 +372,101 @@ public class PathTileOverlay extends Overlay
 			drawCounter(graphics, p1.getX(), p1.getY(), 0, search);
 		}
 		drawCounter(graphics, p2.getX(), p2.getY(), counter, search);
+	}
+
+	/**
+	 * Draws the corridor of {@code path}'s sailing legs, worked out once per path, and the rocks close to it. Returns
+	 * false if there's none: in an instance, whose chunks can be turned, or where no leg knows its boat.
+	 */
+	private boolean drawSailingCorridor(Graphics2D graphics, List<PathStep> path, Color color)
+	{
+		WorldView worldView = client.getTopLevelWorldView();
+		if (worldView == null || worldView.isInstance())
+		{
+			return false;
+		}
+		if (path != corridorPath)
+		{
+			corridor = SailingCorridor.of(path, annotator.getMap());
+			corridorPath = path;
+		}
+		if (corridor == null)
+		{
+			return false;
+		}
+		if (worldView.getPlane() != corridor.plane)
+		{
+			return true;
+		}
+
+		// Each piece is left out alone where the camera can't see it. The fill is one shape, so its squares meet
+		// without seams
+		Path2D.Double fill = new Path2D.Double(Path2D.WIND_NON_ZERO);
+		for (double[] outline : corridor.fill)
+		{
+			append(fill, worldView, outline, true);
+		}
+		Path2D.Double edges = new Path2D.Double();
+		for (double[] side : corridor.edges)
+		{
+			append(edges, worldView, side, false);
+		}
+		graphics.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), CORRIDOR_FILL_ALPHA));
+		graphics.fill(fill);
+		graphics.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), CORRIDOR_EDGE_ALPHA));
+		graphics.setStroke(new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+		graphics.draw(edges);
+
+		graphics.setStroke(new BasicStroke(1));
+		for (int tile : corridor.closeTiles)
+		{
+			LocalPoint local = WorldPointUtil.toLocalPoint(client, tile);
+			Polygon poly = local == null ? null : Perspective.getCanvasTilePoly(client, local);
+			if (poly != null)
+			{
+				graphics.setColor(CLOSE_ROCK_FILL);
+				graphics.fill(poly);
+				graphics.setColor(CLOSE_ROCK_EDGE);
+				graphics.draw(poly);
+			}
+		}
+		return true;
+	}
+
+	// Appends the corners (map units: 128 a tile) to shape, on the water, unless one is out of the scene or out of
+	// the camera's sight
+	private void append(Path2D.Double shape, WorldView worldView, double[] corners, boolean closed)
+	{
+		Path2D.Double piece = new Path2D.Double();
+		for (int i = 0; i < corners.length; i += 2)
+		{
+			int x = (int) Math.round(corners[i]) - worldView.getBaseX() * Perspective.LOCAL_TILE_SIZE;
+			int y = (int) Math.round(corners[i + 1]) - worldView.getBaseY() * Perspective.LOCAL_TILE_SIZE;
+			if (x < 0 || y < 0 || x >= worldView.getSizeX() * Perspective.LOCAL_TILE_SIZE
+				|| y >= worldView.getSizeY() * Perspective.LOCAL_TILE_SIZE)
+			{
+				return;
+			}
+			int height = Perspective.getTileHeight(client, new LocalPoint(x, y, worldView), corridor.plane);
+			Point point = Perspective.localToCanvas(client, x, y, height);
+			if (point == null)
+			{
+				return;
+			}
+			if (i == 0)
+			{
+				piece.moveTo(point.getX(), point.getY());
+			}
+			else
+			{
+				piece.lineTo(point.getX(), point.getY());
+			}
+		}
+		if (closed)
+		{
+			piece.closePath();
+		}
+		shape.append(piece, false);
 	}
 
 	// A line between two tiles, shifted from the tile centres by (offsetX, offsetY) local units

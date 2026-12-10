@@ -1,0 +1,8 @@
+setColor rgb(0,120,255) a=* | color=rgb(255,255,255) a=255 stroke=BasicStroke(w=1.0) clip=null
+fill Path2D(M L L L L L L Z M L L L L L L L Z M L L L L L Z M L L Z) | color=rgb(0,120,255) a=* stroke=BasicStroke(w=1.0) clip=null
+setColor rgb(0,120,255) a=* | color=rgb(0,120,255) a=* stroke=BasicStroke(w=1.0) clip=null
+setStroke BasicStroke(w=2.0) | color=rgb(0,120,255) a=* stroke=BasicStroke(w=1.0) clip=null
+draw Path2D(M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L M L) | color=rgb(0,120,255) a=* stroke=BasicStroke(w=2.0) clip=null
+setStroke BasicStroke(w=1.0) | color=rgb(0,120,255) a=* stroke=BasicStroke(w=2.0) clip=null
+setColor rgb(0,0,255) a=* | color=rgb(0,120,255) a=* stroke=BasicStroke(w=1.0) clip=null
+fill Polygon(1687,251 1771,251 1639,251 1562,251) | color=rgb(0,0,255) a=* stroke=BasicStroke(w=1.0) clip=null

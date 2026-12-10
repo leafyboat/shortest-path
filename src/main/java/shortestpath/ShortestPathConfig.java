@@ -396,6 +396,20 @@ public interface ShortestPathConfig extends Config
 	}
 
 	@ConfigItem(
+		keyName = "sailingCorridor",
+		name = "Sailing Corridor",
+		description = "Draw sailing legs as the corridor your boat's whole hull must stay in, with the rocks<br>" +
+			"and coast within a sub-tile spot of it in red, where the boat has to be lined up exactly.<br>" +
+			"Off, each leg is one line",
+		position = 187,
+		section = sectionDisplay
+	)
+	default boolean sailingCorridor()
+	{
+		return true;
+	}
+
+	@ConfigItem(
 		keyName = "showTeleportPulse",
 		name = "Teleport Pulse",
 		description = "Pulse the tile when the next teleport on the path is due",

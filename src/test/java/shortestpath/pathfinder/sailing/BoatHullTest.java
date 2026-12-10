@@ -5,6 +5,7 @@ import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.Skill;
 import net.runelite.api.gameval.DBTableID;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -67,6 +68,66 @@ public class BoatHullTest
 		// fits through sailing straight north with the boat on a tile centre, touching the rocks either side
 		assertTrue(hull(SLOOP).canMove(map, 2632, 2538, 0, NORTH, 0, 12));
 		assertFalse("Turned a heading", hull(SLOOP).canMove(map, 2632, 2538, 0, NORTH_NORTH_EAST, 0, 12));
+	}
+
+	@Test
+	public void testTheOutlineOverlapsNoBlockedTileExactlyWhenTheMoveFits()
+	{
+		// The outline drawn for a move is the shape the move is checked by
+		assertEquals(List.of(), blocked(SLOOP, 2632, 2538, NORTH, 0, 12, 0));
+		assertFalse("Turned a heading", blocked(SLOOP, 2632, 2538, NORTH_NORTH_EAST, 0, 12, 0).isEmpty());
+		assertEquals(List.of(), blocked(RAFT, 2796, 2963, NORTH, 0, 5, 0));
+		assertFalse(blocked(SKIFF, 2796, 2963, NORTH, 0, 5, 0).isEmpty());
+	}
+
+	@Test
+	public void testTheRocksASpotFromTheHullAreTheOnesThatMakeAGapTight()
+	{
+		// The sloop touches the rocks either side of the Pest Control gap, so a spot off either way hits one
+		List<Integer> close = blocked(SLOOP, 2632, 2538, NORTH, 0, 12, 32);
+		assertTrue(close.toString(), close.contains(WorldPointUtil.packWorldPoint(2630, 2548, 0)));
+		assertTrue(close.toString(), close.contains(WorldPointUtil.packWorldPoint(2634, 2548, 0)));
+		// A raft in the same gap is a tile clear of both
+		List<Integer> raft = blocked(RAFT, 2632, 2538, NORTH, 0, 12, 32);
+		assertFalse(raft.contains(WorldPointUtil.packWorldPoint(2630, 2548, 0)));
+		assertFalse(raft.contains(WorldPointUtil.packWorldPoint(2634, 2548, 0)));
+	}
+
+	@Test
+	public void testTheOutlineIsTheHullsRectangleSweptAlongTheMove()
+	{
+		// A skiff, 2 by 5 tiles round its tile's centre, sailing 3 tiles east: 8 tiles long and 2 wide, anticlockwise
+		double[] outline = BoatHull.outline(SKIFF, EAST, 3, 0, 0);
+		double area = 0;
+		double minX = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, minY = Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
+		for (int i = 0; i < outline.length; i += 2)
+		{
+			int j = (i + 2) % outline.length;
+			area += outline[i] * outline[j + 1] - outline[j] * outline[i + 1];
+			minX = Math.min(minX, outline[i]);
+			maxX = Math.max(maxX, outline[i]);
+			minY = Math.min(minY, outline[i + 1]);
+			maxY = Math.max(maxY, outline[i + 1]);
+		}
+		assertTrue("anticlockwise", area > 0);
+		assertEquals(-320, minX, 1);
+		assertEquals(3 * 128 + 320, maxX, 1);
+		assertEquals(-128, minY, 1);
+		assertEquals(128, maxY, 1);
+		// Grown by a spot each way
+		double[] grown = BoatHull.outline(SKIFF, EAST, 3, 0, 32);
+		double grownMinY = Double.MAX_VALUE;
+		for (int i = 1; i < grown.length; i += 2) grownMinY = Math.min(grownMinY, grown[i]);
+		assertEquals(-160, grownMinY, 1);
+	}
+
+	// The tiles that block a boat under a move's outline grown by margin
+	private List<Integer> blocked(SailingVessel.Kind kind, int x, int y, int heading, int dx, int dy, int margin)
+	{
+		BoatHull hull = BoatHull.of(kind);
+		List<Integer> tiles = new java.util.ArrayList<>();
+		hull.forEachBlocked(map, x, y, 0, BoatHull.outline(kind, heading, dx, dy, margin), tiles::add);
+		return tiles;
 	}
 
 	@Test

@@ -90,6 +90,7 @@ DRAW_MINIMAP	drawMinimap	boolean		true	DISPLAY_ONLY
 DRAW_TILES	drawTiles	boolean		true	DISPLAY_ONLY
 DRAW_CLICK_POINTS	drawClickPoints	boolean		false	DISPLAY_ONLY
 PATH_STYLE	pathStyle	TileStyle		TILES	DISPLAY_ONLY
+SAILING_CORRIDOR	sailingCorridor	boolean		true	DISPLAY_ONLY
 SHOW_TELEPORT_PULSE	showTeleportPulse	boolean		false	DISPLAY_ONLY
 COLOUR_PATH	colourPath	Color		#ff0000	DISPLAY_ONLY
 COLOUR_PATH_CALCULATING	colourPathCalculating	Color		#0000ff	DISPLAY_ONLY

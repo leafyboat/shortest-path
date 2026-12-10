@@ -201,6 +201,18 @@ public final class SailingMoves
 	}
 
 	/**
+	 * The heading a boat holds to sail (dx, dy) tiles, numbered as {@link #heading}: the one nearest that direction, as
+	 * the game's rounding takes a move only a few degrees off its heading. Used to draw a leg, whose tiles don't record
+	 * the headings sailed between them.
+	 */
+	public static int headingOf(int dx, int dy)
+	{
+		// Turns from south toward west, the way headings count
+		double turns = Math.atan2(-dx, -dy) / (2 * Math.PI);
+		return Math.floorMod((int) Math.round(turns * HEADINGS), HEADINGS);
+	}
+
+	/**
 	 * Index of the move that goes (dx, dy) tiles, or -1 if there is none.
 	 */
 	public int indexOf(int dx, int dy)

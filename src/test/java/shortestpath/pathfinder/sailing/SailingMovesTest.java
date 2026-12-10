@@ -78,6 +78,29 @@ public class SailingMovesTest
 	}
 
 	@Test
+	public void testAMovesHeadingIsTheOneNearestWhereItGoes()
+	{
+		// Drawing a leg recovers each move's heading from its tiles: at every speed a route sails, from slowing to a
+		// tile a tick up to the fastest, slowing included, and over a run of the same move
+		for (int speed = BoatSpeed.UNITS; speed <= BoatSpeed.MAX; speed++)
+		{
+			SailingMoves moves = SailingMoves.forSpeed(BoatSpeed.tilesPerTick(speed)).withSlow();
+			for (int move = 0; move < moves.size(); move++)
+			{
+				for (int run = 1; run <= 3; run++)
+				{
+					assertEquals("speed " + speed + ", move " + move + " x" + run, moves.heading(move),
+						SailingMoves.headingOf(run * moves.dx(move), run * moves.dy(move)));
+				}
+			}
+		}
+		assertEquals("south", 0, SailingMoves.headingOf(0, -1));
+		assertEquals("west", 4, SailingMoves.headingOf(-1, 0));
+		assertEquals("north", 8, SailingMoves.headingOf(0, 1));
+		assertEquals("east", 12, SailingMoves.headingOf(1, 0));
+	}
+
+	@Test
 	public void testSailingSpeedIsTheBoatsBaseSpeed()
 	{
 		assertEquals(192, BoatSpeed.orEstimate(192));

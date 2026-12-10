@@ -275,6 +275,24 @@ public class AStarSailingRoutesTest
 	}
 
 	@Test
+	public void eachSailingStepKnowsItsBoatSoItsHullCanBeDrawn()
+	{
+		AStarPathfinder boarding = search(RAFT_EVERYWHERE, 99, PORT_SARIM_DOCK, MUDSKIPPER_DIVE);
+		AStarPathfinder aboard = search(ABOARD_IN_THE_BAY, 99, PORT_SARIM_BAY, WYDINS);
+		for (AStarPathfinder search : List.of(boarding, aboard))
+		{
+			assertTrue(search.getResult().getMessage(), search.getResult().isReached());
+			int sailed = 0;
+			for (PathStep step : search.getPath())
+			{
+				assertEquals(step.isSailing() ? shortestpath.sailing.SailingBoat.RAFT : PathStep.NO_BOAT, step.getBoatType());
+				if (step.isSailing()) sailed++;
+			}
+			assertTrue(sailed > 1);
+		}
+	}
+
+	@Test
 	public void aboardToLandDocksAndWalks()
 	{
 		AStarPathfinder search = search(ABOARD_IN_THE_BAY, 99, PORT_SARIM_BAY, WYDINS);

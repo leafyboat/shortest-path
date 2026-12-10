@@ -22,13 +22,24 @@ public final class PathStep
 	 * later passes and the overlays tell sailing from walking, as a sailing move can be a single tile.
 	 */
 	private final boolean sailing;
+	/** A sailing step's boat, as its game type ({@link Transport.Sailing#getBoatType}), or {@link #NO_BOAT}. */
+	private final int boatType;
+
+	public static final int NO_BOAT = -1;
 
 	public PathStep(int packedPosition, BankVisitState bankVisitState, Transport transport, boolean sailing)
+	{
+		this(packedPosition, bankVisitState, transport, sailing, NO_BOAT);
+	}
+
+	private PathStep(int packedPosition, BankVisitState bankVisitState, Transport transport, boolean sailing,
+		int boatType)
 	{
 		this.packedPosition = packedPosition;
 		this.bankVisitState = bankVisitState;
 		this.transport = transport;
 		this.sailing = sailing;
+		this.boatType = boatType;
 	}
 
 	/** A walking step, or a transport step when {@code transport} is set. */
@@ -51,12 +62,12 @@ public final class PathStep
 	/** A step of a sailing leg: see {@link #isSailing}. */
 	public static PathStep sailing(int packedPosition, BankVisitState bankVisitState)
 	{
-		return sailing(packedPosition, bankVisitState, null);
+		return sailing(packedPosition, bankVisitState, null, NO_BOAT);
 	}
 
-	/** A step of a sailing leg that shows {@code boarding} where the boat is boarded for it. */
-	public static PathStep sailing(int packedPosition, BankVisitState bankVisitState, Transport boarding)
+	/** A step of a leg sailed by a boat of game type {@code boatType}, showing {@code boarding} where it's boarded. */
+	public static PathStep sailing(int packedPosition, BankVisitState bankVisitState, Transport boarding, int boatType)
 	{
-		return new PathStep(packedPosition, bankVisitState, boarding, true);
+		return new PathStep(packedPosition, bankVisitState, boarding, true, boatType);
 	}
 }

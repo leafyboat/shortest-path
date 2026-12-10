@@ -166,12 +166,12 @@ public final class SailingQuery
 			BankVisitState banked = path.get(i - 1).getBankVisitState();
 			boolean fromBoat = transport.getOrigin() == start && transports.startsAboard();
 			// Leaving the boat the route started aboard: the start is the boat at sea
-			if (fromBoat) out.set(out.size() - 1, PathStep.sailing(start, banked));
+			if (fromBoat) out.set(out.size() - 1, PathStep.sailing(start, banked, null, sailed.getBoatType()));
 			boolean ashore = !seaTargets.contains(step.getPackedPosition());
 			for (int k = 0; k < tiles.length; k++)
 			{
 				Transport shown = k == 0 && !ashore && !fromBoat ? transport : null;
-				out.add(PathStep.sailing(tiles[k], banked, shown));
+				out.add(PathStep.sailing(tiles[k], banked, shown, sailed.getBoatType()));
 			}
 			if (ashore)
 			{

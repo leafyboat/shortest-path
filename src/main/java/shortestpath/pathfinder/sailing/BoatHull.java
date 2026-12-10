@@ -1,8 +1,10 @@
 package shortestpath.pathfinder.sailing;
 
 import java.util.*;
+import java.util.function.IntConsumer;
 import static net.runelite.api.Constants.REGION_SIZE;
 import net.runelite.api.Perspective;
+import shortestpath.WorldPointUtil;
 import shortestpath.pathfinder.*;
 
 /**
@@ -55,8 +57,62 @@ public final class BoatHull
 	/** A new hull for {@code vessel}'s kind. Hulls cache what they sweep, so each search gets its own. */
 	public static BoatHull of(SailingVessel vessel)
 	{
-		int[] bounds = vessel.kind().bounds();
+		return of(vessel.kind());
+	}
+
+	/** A new hull for a boat of {@code kind}. */
+	public static BoatHull of(SailingVessel.Kind kind)
+	{
+		int[] bounds = kind.bounds();
 		return new BoatHull(bounds[0], bounds[1], bounds[2], bounds[3]);
+	}
+
+	/**
+	 * The outline of what a {@code kind}'s hull covers sailing (dx, dy) tiles facing {@code heading}: the shape
+	 * {@link #canMove} checks, grown by {@code margin} local units each way along both map axes. Its corners in order, anticlockwise,
+	 * as {x0, y0, x1, y1, ...} in local units (128 a tile) from the centre of the tile the move starts on.
+	 * <p>
+	 * A boat sits on one of 16 spots in its tile, 32 local units apart, so a margin of 32 takes in every tile the hull
+	 * would reach a spot off from where the search had it.
+	 */
+	public static double[] outline(SailingVessel.Kind kind, int heading, int dx, int dy, int margin)
+	{
+		int[] bounds = kind.bounds();
+		double[] corners = corners(bounds[0], bounds[1], bounds[2], bounds[3], heading * ANGLES_PER_HEADING, dx, dy);
+		double[] grown = new double[4 * corners.length];
+		int i = 0;
+		for (int corner = 0; corner < corners.length; corner += 2)
+		{
+			for (int sx = -1; sx <= 1; sx += 2)
+			{
+				for (int sy = -1; sy <= 1; sy += 2)
+				{
+					grown[i++] = corners[corner] * Perspective.LOCAL_TILE_SIZE + sx * margin;
+					grown[i++] = corners[corner + 1] * Perspective.LOCAL_TILE_SIZE + sy * margin;
+				}
+			}
+		}
+		return convexHull(grown);
+	}
+
+	/**
+	 * Each tile that blocks a boat (by the rule {@link #canMove} uses) and that {@code outline} overlaps by more than
+	 * touching its edge, as a packed world point. {@code outline} is a convex polygon as {@link #outline} gives one, in
+	 * local units from the centre of tile (x, y, z). Tiles off the map count as blocking.
+	 */
+	public void forEachBlocked(CollisionMap map, int x, int y, int z, double[] outline, IntConsumer tiles)
+	{
+		double[] inTiles = new double[outline.length];
+		for (int i = 0; i < outline.length; i++) inTiles[i] = outline[i] / Perspective.LOCAL_TILE_SIZE;
+		int[] shape = rasterize(inTiles);
+		for (int row = 0; row < rows(shape); row++)
+		{
+			int ty = y + shape[0] + row;
+			for (int tx = x + shape[1 + 2 * row]; tx <= x + shape[2 + 2 * row]; tx++)
+			{
+				if (anyBlocked(map, tx, tx, ty, z)) tiles.accept(WorldPointUtil.packWorldPoint(tx, ty, z));
+			}
+		}
 	}
 
 	/**
@@ -197,6 +253,11 @@ public final class BoatHull
 	// {x0, y0, x1, y1, ...}. They're turned in whole local units with the game's sine table, the way the game
 	// turns models, so they're exact and edges that line up with tile edges do so exactly.
 	private double[] corners(int angle, int dx, int dy)
+	{
+		return corners(boundsX, boundsY, boundsWidth, boundsHeight, angle, dx, dy);
+	}
+
+	private static double[] corners(int boundsX, int boundsY, int boundsWidth, int boundsHeight, int angle, int dx, int dy)
 	{
 		final int cos = Perspective.COSINE[angle];
 		final int sin = Perspective.SINE[angle];
